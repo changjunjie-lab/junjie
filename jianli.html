@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>常君杰 - 高级互动简历</title>
+    <style>
+        :root {
+            /* 深空科技质感配色 */
+            --bg-deep: #050914;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-glow: #00f2fe;
+            --accent-glow-secondary: #4facfe;
+            --glass-bg: rgba(17, 24, 39, 0.45);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --transition-smooth: all 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+            --transition-fast: all 0.3s ease;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            :root { --transition-smooth: none; --transition-fast: none; }
+            #universe-canvas { display: none; }
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: radial-gradient(circle at top right, #111827 0%, var(--bg-deep) 100%);
+            color: var(--text-main);
+            line-height: 1.7;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            min-height: 100vh;
+        }
+
+        /* 宇宙粒子背景画布 (全局) */
+        #universe-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* 导航栏 */
+        header {
+            position: fixed; top: 0; width: 100%;
+            background: rgba(5, 9, 20, 0.5);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--glass-border);
+            z-index: 1000;
+        }
+
+        .nav-container {
+            max-width: 1200px; margin: 0 auto; padding: 1rem 2rem;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .logo {
+            font-size: 1.5rem; font-weight: 800; letter-spacing: 2px;
+            background: linear-gradient(to right, var(--accent-glow-secondary), var(--accent-glow));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-decoration: none; cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        
+        .logo:hover {
+            filter: drop-shadow(0 0 10px rgba(0, 242, 254, 0.5));
+        }
+
+        .controls button {
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            color: var(--text-main); padding: 0.6rem 1.2rem;
+            border-radius: 0.5rem; cursor: pointer;
+            transition: var(--transition-fast); display: flex; align-items: center; gap: 0.5rem;
+        }
+
+        .controls button:hover {
+            border-color: var(--accent-glow);
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.2); color: var(--accent-glow);
+        }
+
+        /* --- 页面视图切换架构 (SPA) --- */
+        #view-wrapper {
+            position: relative;
+            width: 100%;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .view-layer {
+            width: 100%;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.6s ease, visibility 0.6s;
+        }
+
+        /* 主页视图 */
+        #view-main {
+            transform: translateX(0) scale(1);
+            opacity: 1;
+            visibility: visible;
+        }
+        #view-main.hidden {
+            transform: translateX(-15%) scale(0.95);
+            opacity: 0;
+            visibility: hidden;
+            position: absolute; top: 0; left: 0; pointer-events: none;
+        }
+
+        /* 详情页视图 */
+        #view-detail {
+            position: absolute; top: 0; left: 0;
+            transform: translateX(30%);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        #view-detail.active {
+            position: relative;
+            transform: translateX(0);
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        /* 主体内容约束 */
+        .container {
+            max-width: 1100px;
+            margin: 7rem auto 3rem;
+            padding: 0 2rem;
+        }
+
+        section { margin-bottom: 5rem; }
+
+        h2.section-title {
+            font-size: 2.2rem; margin-bottom: 2rem; font-weight: 700;
+            display: flex; align-items: center; gap: 1rem;
+        }
+        h2.section-title::before {
+            content: ''; display: inline-block; width: 8px; height: 28px;
+            background: linear-gradient(to bottom, var(--accent-glow-secondary), var(--accent-glow));
+            border-radius: 4px; box-shadow: 0 0 10px rgba(0, 242, 254, 0.5);
+        }
+
+        /* --- 全新 Hero 区排版 (头像左侧，精致布局) --- */
+        .hero-split {
+            display: grid;
+            grid-template-columns: 200px 1fr; /* 左侧固定宽度给头像，右侧自适应 */
+            align-items: center;
+            gap: 3.5rem;
+            padding: 3rem 0 4rem;
+        }
+
+        /* 左侧头像视觉区 */
+        .hero-visual {
+            position: relative; 
+            display: flex; justify-content: center; align-items: center;
+        }
+        .hero-visual::before { 
+            /* 装饰性光晕背景缩小适配 */
+            content: ''; position: absolute; width: 220px; height: 220px;
+            background: radial-gradient(circle, rgba(0,242,254,0.2) 0%, transparent 65%);
+            z-index: -1; animation: pulseGlow 3.5s infinite alternate;
+        }
+        @keyframes pulseGlow {
+            0% { transform: scale(0.9); opacity: 0.6; }
+            100% { transform: scale(1.15); opacity: 1; }
+        }
+        .profile-photo {
+            /* 头像调小并增加精致的边框质感 */
+            width: 140px; height: 140px; border-radius: 50%; object-fit: cover;
+            border: 2px solid transparent;
+            background: linear-gradient(var(--bg-deep), var(--bg-deep)) padding-box, 
+                        linear-gradient(135deg, var(--accent-glow), #8b5cf6) border-box;
+            box-shadow: 0 10px 30px rgba(0, 242, 254, 0.25); z-index: 1;
+            transition: var(--transition-fast);
+        }
+        .profile-photo:hover {
+            transform: scale(1.05) rotate(-3deg);
+            box-shadow: 0 15px 40px rgba(0, 242, 254, 0.4);
+        }
+
+        /* 右侧文本区 */
+        .hero-text h1 {
+            font-size: 3.5rem; font-weight: 800; margin-bottom: 0.3rem; letter-spacing: 2px;
+            background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        
+        .hero-text h3 {
+            font-size: 1.3rem; color: var(--accent-glow); margin-bottom: 1.2rem; font-weight: 400;
+        }
+
+        .hero-text p {
+            font-size: 1.05rem; color: var(--text-muted); margin-bottom: 2rem; line-height: 1.8; max-width: 95%;
+        }
+
+        /* 技能与联系方式 */
+        .hero-actions { display: flex; flex-direction: column; gap: 1.5rem; }
+        .skills-flex { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+        .skill-tag {
+            background: rgba(0, 242, 254, 0.05); border: 1px solid rgba(0, 242, 254, 0.2);
+            color: var(--accent-glow); padding: 0.4rem 1rem; border-radius: 2rem; font-size: 0.85rem;
+            transition: var(--transition-fast); cursor: default;
+        }
+        .skill-tag:hover {
+            background: var(--accent-glow); color: #000; box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .contact-group { display: flex; gap: 1rem; }
+        .contact-btn {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.02) 100%);
+            border: 1px solid var(--glass-border); color: var(--text-main);
+            padding: 0.7rem 1.5rem; font-size: 0.95rem; border-radius: 2rem; cursor: pointer;
+            transition: var(--transition-fast); display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; backdrop-filter: blur(10px);
+        }
+        .contact-btn:hover {
+            background: var(--accent-glow-secondary); border-color: var(--accent-glow); color: #000;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.4); transform: translateY(-2px);
+        }
+
+        /* 玻璃态卡片 */
+        .glass-card {
+            background: var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border); border-radius: 1.25rem; padding: 2rem;
+            box-shadow: var(--glass-shadow); transition: var(--transition-smooth);
+            position: relative; overflow: hidden;
+        }
+        .glass-card.interactive { cursor: pointer; }
+        .glass-card.interactive:hover {
+            transform: translateY(-8px); border-color: rgba(0, 242, 254, 0.4);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(0, 242, 254, 0.15);
+        }
+        .glass-card.interactive::after {
+            content: '点击查看详情 →'; position: absolute; bottom: -30px; right: 2rem;
+            color: var(--accent-glow); font-size: 0.9rem; transition: var(--transition-smooth); opacity: 0;
+        }
+        .glass-card.interactive:hover::after { bottom: 1.5rem; opacity: 1; }
+
+        /* 竞赛卡片排版 */
+        .grid-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.5rem; }
+        .card-title { font-size: 1.35rem; font-weight: 600; color: #fff; line-height: 1.4; }
+        .award-badge {
+            background: linear-gradient(135deg, var(--accent-glow-secondary), var(--accent-glow));
+            color: #000; padding: 0.3rem 0.8rem; border-radius: 1rem; font-size: 0.85rem; font-weight: 700; white-space: nowrap;
+        }
+        .ongoing-badge { background: transparent; border: 1px solid var(--text-muted); color: var(--text-muted); padding: 0.3rem 0.8rem; border-radius: 1rem; font-size: 0.85rem; }
+
+        /* --- 详情页设计 --- */
+        .detail-header { display: flex; align-items: center; gap: 2rem; margin-bottom: 3rem; }
+        .back-btn {
+            background: transparent; border: 1px solid var(--glass-border); color: var(--text-main);
+            padding: 0.6rem 1.2rem; border-radius: 2rem; cursor: pointer; font-size: 1rem;
+            transition: var(--transition-fast); display: flex; align-items: center; gap: 0.5rem;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.1); color: var(--accent-glow); transform: translateX(-5px); }
+        
+        .detail-content { max-width: 800px; margin: 0 auto; }
+        .detail-block { margin-bottom: 2.5rem; background: var(--glass-bg); padding: 2rem; border-radius: 1rem; border: 1px solid var(--glass-border); }
+        .detail-block h3 { color: var(--accent-glow); font-size: 1.4rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .detail-block p { color: var(--text-main); font-size: 1.1rem; line-height: 1.8; }
+        
+        .detail-cert-container { margin-top: 3rem; text-align: center; }
+        .detail-cert-img { max-width: 100%; border-radius: 0.5rem; border: 1px solid var(--glass-border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+
+        /* Tabs */
+        .tabs-nav { display: flex; gap: 2rem; margin-bottom: 2rem; border-bottom: 1px solid var(--glass-border); }
+        .tab-btn { background: transparent; border: none; padding: 0.8rem 0; font-size: 1.15rem; color: var(--text-muted); cursor: pointer; transition: var(--transition-fast); position: relative; }
+        .tab-btn::after { content: ''; position: absolute; bottom: -1px; left: 0; width: 100%; height: 2px; background: var(--accent-glow); transform: scaleX(0); transition: transform 0.3s ease; }
+        .tab-btn:hover { color: #fff; }
+        .tab-btn.active { color: var(--accent-glow); font-weight: 600; }
+        .tab-btn.active::after { transform: scaleX(1); }
+        .tab-pane { display: none; animation: fadeIn 0.5s ease; }
+        .tab-pane.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 页脚 */
+        footer { text-align: center; padding: 3rem 2rem; border-top: 1px solid var(--glass-border); color: var(--text-muted); font-size: 0.9rem; }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .hero-split { grid-template-columns: 1fr; text-align: center; gap: 2rem; padding-top: 2rem;}
+            .hero-visual { grid-row: 1; margin-bottom: -1rem; }
+            .hero-text { grid-row: 2; }
+            .hero-text p { max-width: 100%; margin: 0 auto 2rem; }
+            .hero-actions { align-items: center; }
+            .skills-flex { justify-content: center; }
+            .hero-text h1 { font-size: 2.8rem; }
+            .detail-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+        }
+
+        /* 打印样式 */
+        @media print {
+            #universe-canvas, header, footer, .contact-group, .controls, .interactive::after, #view-detail { display: none !important; }
+            body { background: #fff !important; color: #000 !important; }
+            #view-main.hidden { display: block !important; visibility: visible !important; position: static !important; opacity: 1 !important; transform: none !important; }
+            .container { margin: 0; padding: 0; max-width: 100%; }
+            .glass-card { background: none !important; border: 1px solid #ccc !important; box-shadow: none !important; break-inside: avoid; transform: none !important; margin-bottom: 1rem;}
+            .hero-split { display: block; text-align: left; }
+            .hero-visual { display: none; }
+            * { color: #000 !important; text-shadow: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="universe-canvas"></canvas>
+
+    <header>
+        <div class="nav-container">
+            <a onclick="goHome()" class="logo" id="nav-name"></a>
+            <div class="controls">
+                <button onclick="window.print()" title="导出高品质PDF">PDF 导出</button>
+            </div>
+        </div>
+    </header>
+
+    <div id="view-wrapper">
+        <div id="view-main" class="view-layer">
+            <main class="container" id="app-main">
+                </main>
+            <footer>
+                <p>&copy; <span id="current-year"></span> 常君杰. All rights reserved. | <span id="update-time"></span></p>
+            </footer>
+        </div>
+
+        <div id="view-detail" class="view-layer">
+            <main class="container">
+                <div class="detail-header">
+                    <button class="back-btn" onclick="goHome()">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        返回主页
+                    </button>
+                    <h2 class="section-title" id="detail-title" style="margin-bottom:0;">赛事名称</h2>
+                </div>
+                
+                <div class="detail-content">
+                    <div class="detail-block">
+                        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> 赛事简介</h3>
+                        <p id="detail-desc"></p>
+                    </div>
+                    <div class="detail-block">
+                        <h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg> 赛事含金量</h3>
+                        <p id="detail-value"></p>
+                    </div>
+                    
+                    <div class="detail-cert-container" id="detail-cert-wrapper">
+                        <img id="detail-cert" src="" class="detail-cert-img" alt="证书照片" onerror="this.parentElement.style.display='none'">
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 扩展数据模型 ---
+        const resume = {
+            name: "常君杰", photo: "touxiang.jpg", title: "信息管理与信息系统",
+            summary: "2025级本科在读。专业基础扎实，具备优秀的数据处理与逻辑分析能力。擅长 Python、MySQL 等技术栈，拥有丰富的国家级/省级竞赛经验。致力于将前沿信息技术与实际业务结合，在广阔的数字宇宙中寻求持续突破。",
+            phone: "17156824586", email: ["2550489163", "@", "qq.com"],
+            skills: ["Python", "MySQL 数据开发", "Excel 高级分析", "精美 PPT 演示", "信息系统架构"],
+            education: { school: "哈尔滨医科大学", major: "信息管理与信息系统", degree: "本科在读", time: "2025级" },
+            competitions: {
+                awards: [
+                    { 
+                        id: 'comp-1', name: "国际先进机器人仿真技术大赛（RST）", result: "国家三等奖", cert: "RST.jpg",
+                        desc: "RST竞赛是一项由中国仿真学会主办的国际性机器人赛事，自2008年创办以来已连续举办十七届。大赛旨在促进机器人及相关专业的人才培养，推动科学研究及科研成果的转化，搭建起全球展示机器人研发、制作和应用成果的重要交流平台（承办单位：开运集团及相关高校和研究机构）。",
+                        value: "国家级高水平赛事。该奖项充分证明了参赛者在复杂系统仿真、先进算法应用及跨学科工程实践方面的卓越能力，深受高校及头部科技企业认可。"
+                    },
+                    { 
+                        id: 'comp-2', name: "全国大学生大数据分析技能大赛", result: "省级二等奖", cert: "jishu.jpg",
+                        desc: "该赛事由北京大数据协会和中国科技新闻学会大数据专委会主办。大赛旨在推动国家大数据战略的实施，培养和评价多层次、多类型的大数据人才，是国内大数据分析领域的重要赛事。",
+                        value: "省级重点数字经济类竞赛。获奖体现了扎实的数据洞察力与业务建模能力，具备极强的实战价值与就业竞争力。"
+                    },
+                    { 
+                        id: 'comp-3', name: "外研U词杯", result: "国家三等奖", cert: "english.png",
+                        desc: "全国性大学生英语能力与词汇应用竞赛，旨在考察当代大学生的国际化视野与高水平外语综合素养。",
+                        value: "国家级外语类核心赛事。在信息技术专业背景下取得该奖项，突显了复合型人才的特质，证明了阅读英文文献及跨国协作的语言实力。"
+                    }
+                ],
+                ongoing: [
+                    { name: "全国大学生生命科学竞赛", result: "正赛进行中" },
+                    { name: "全国大学生统计建模大赛", result: "正赛进行中" }
+                ]
+            }
+        };
+
+        const appMain = document.getElementById('app-main');
+        document.getElementById('nav-name').innerText = resume.name;
+        document.getElementById('current-year').innerText = new Date().getFullYear();
+        document.getElementById('update-time').innerText = `Last updated: ${new Date().toLocaleDateString()}`;
+
+        // --- 2. 渲染主页结构 (头像居左) ---
+        const renderMain = () => {
+            const skillsHtml = resume.skills.map(s => `<span class="skill-tag">${s}</span>`).join('');
+            
+            const heroHtml = `
+                <section id="about" class="hero-split">
+                    <div class="hero-visual">
+                        <img src="${resume.photo}" alt="${resume.name}" class="profile-photo" onerror="this.style.display='none'">
+                    </div>
+                    <div class="hero-text">
+                        <h1>${resume.name}</h1>
+                        <h3>${resume.title}</h3>
+                        <p>${resume.summary}</p>
+                        <div class="hero-actions">
+                            <div class="skills-flex">${skillsHtml}</div>
+                            <div class="contact-group">
+                                <a href="tel:${resume.phone}" class="contact-btn">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"></path></svg>
+                                    ${resume.phone}
+                                </a>
+                                <button class="contact-btn" id="email-btn" onclick="copyEmail()">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"></path></svg>
+                                    获取邮箱
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            `;
+
+            const eduHtml = `
+                <section id="education">
+                    <h2 class="section-title">教育背景</h2>
+                    <div class="glass-card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                        <div>
+                            <h3 style="font-size: 1.5rem; color: #fff; margin-bottom: 0.5rem;">${resume.education.school}</h3>
+                            <p style="color: var(--accent-glow); font-weight: 500; font-size: 1.1rem;">${resume.education.major} | ${resume.education.degree}</p>
+                        </div>
+                        <div><span class="skill-tag" style="font-size: 1rem;">${resume.education.time}</span></div>
+                    </div>
+                </section>
+            `;
+
+            const awardsHtml = resume.competitions.awards.map((item, index) => `
+                <div class="glass-card interactive" onclick="openDetail(${index})" style="padding-bottom: 3rem;">
+                    <div class="card-header">
+                        <span class="card-title">${item.name}</span>
+                        <span class="award-badge">${item.result}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            const ongoingHtml = resume.competitions.ongoing.map(item => `
+                <div class="glass-card">
+                    <div class="card-header" style="margin: 0; align-items: center;">
+                        <span class="card-title" style="font-size: 1.15rem;">${item.name}</span>
+                        <span class="ongoing-badge">${item.result}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            const compHtml = `
+                <section id="competitions">
+                    <h2 class="section-title">高光竞赛与成果</h2>
+                    <div class="tabs-nav">
+                        <button class="tab-btn active" onclick="switchTab('awards')">荣誉奖项</button>
+                        <button class="tab-btn" onclick="switchTab('ongoing')">进行中</button>
+                    </div>
+                    <div class="tab-content">
+                        <div id="tab-awards" class="tab-pane active"><div class="grid-layout">${awardsHtml}</div></div>
+                        <div id="tab-ongoing" class="tab-pane"><div class="grid-layout">${ongoingHtml}</div></div>
+                    </div>
+                </section>
+            `;
+
+            appMain.innerHTML = heroHtml + eduHtml + compHtml;
+        };
+        renderMain();
+
+        // --- 3. 交互逻辑 (SPA & 视图切换) ---
+        const viewMain = document.getElementById('view-main');
+        const viewDetail = document.getElementById('view-detail');
+
+        window.openDetail = (index) => {
+            const data = resume.competitions.awards[index];
+            document.getElementById('detail-title').innerText = data.name;
+            document.getElementById('detail-desc').innerText = data.desc;
+            document.getElementById('detail-value').innerText = data.value;
+            
+            const certImg = document.getElementById('detail-cert');
+            const certWrapper = document.getElementById('detail-cert-wrapper');
+            if(data.cert) {
+                certImg.src = data.cert;
+                certWrapper.style.display = 'block';
+            } else {
+                certWrapper.style.display = 'none';
+            }
+
+            viewMain.classList.add('hidden');
+            viewDetail.classList.add('active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.goHome = () => {
+            if(viewDetail.classList.contains('active')) {
+                viewDetail.classList.remove('active');
+                viewMain.classList.remove('hidden');
+                setTimeout(() => {
+                    document.getElementById('competitions').scrollIntoView({ behavior: 'smooth' });
+                }, 100);
+            }
+        };
+
+        window.switchTab = (target) => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('tab-' + target).classList.add('active');
+        };
+
+        window.copyEmail = function() {
+            const raw = resume.email.join('');
+            navigator.clipboard.writeText(raw).then(() => {
+                const btn = document.getElementById('email-btn');
+                const orig = btn.innerHTML;
+                btn.innerHTML = '已复制！'; btn.style.color = '#000'; btn.style.background = 'var(--accent-glow)';
+                setTimeout(() => { btn.innerHTML = orig; btn.style=''; }, 2000);
+            }).catch(() => alert('复制失败: ' + raw));
+        };
+
+        // --- 4. 纯净版全屏宇宙粒子特效 (无连线，鼠标引力跟随) ---
+        (function() {
+            const canvas = document.getElementById('universe-canvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+
+            let mouse = { x: window.innerWidth/2, y: window.innerHeight/2, moved: false };
+            window.addEventListener('mousemove', (e) => {
+                mouse.x = e.clientX; 
+                mouse.y = e.clientY; 
+                mouse.moved = true;
+            });
+            // 鼠标移出屏幕时取消引力
+            window.addEventListener('mouseout', () => {
+                mouse.moved = false;
+            });
+
+            function resize() {
+                canvas.width = window.innerWidth; 
+                canvas.height = window.innerHeight;
+                initParticles();
+            }
+
+            class Star {
+                constructor() {
+                    this.x = Math.random() * canvas.width;
+                    this.y = Math.random() * canvas.height;
+                    this.z = Math.random() * 2 + 0.5; // 深度，决定大小和受力程度
+                    this.baseSize = (Math.random() * 2 + 0.5) * this.z;
+                    this.size = this.baseSize;
+                    // 初始自由漂移速度
+                    this.vx = (Math.random() - 0.5) * 0.5; 
+                    this.vy = (Math.random() - 0.5) * 0.5;
+                    this.glow = Math.random() > 0.6; // 60%的发光率
+                    this.color = Math.random() > 0.4 ? '#00f2fe' : '#4facfe'; 
+                }
+                
+                update() {
+                    // 1. 基础运动
+                    this.x += this.vx; 
+                    this.y += this.vy;
+                    
+                    // 2. 鼠标引力与视差交互
+                    if(mouse.moved) {
+                        // 视差偏移 (整体背景跟随鼠标反向移动)
+                        this.x -= (mouse.x - canvas.width / 2) * (this.z * 0.001);
+                        this.y -= (mouse.y - canvas.height / 2) * (this.z * 0.001);
+
+                        // 引力跟随 (靠近鼠标的粒子会被吸引)
+                        let dx = mouse.x - this.x;
+                        let dy = mouse.y - this.y;
+                        let distance = Math.sqrt(dx * dx + dy * dy);
+                        let interactionRadius = 250; // 引力范围
+                        
+                        if (distance < interactionRadius) {
+                            // 距离越近，引力越强；深度 z 越大(在前面)，受引力影响越明显
+                            let force = (interactionRadius - distance) / interactionRadius;
+                            this.x += (dx / distance) * force * (this.z * 0.6);
+                            this.y += (dy / distance) * force * (this.z * 0.6);
+                        }
+                    }
+
+                    // 3. 边界循环
+                    if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                    if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+                    
+                    // 4. 闪烁效果
+                    if(this.glow) { 
+                        this.size = this.baseSize + Math.sin(Date.now() * 0.003 * this.z) * 1.5; 
+                        if(this.size < 0.1) this.size = 0.1;
+                    }
+                }
+                
+                draw() {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    if (this.glow) { 
+                        ctx.shadowBlur = 15; 
+                        ctx.shadowColor = this.color; 
+                        ctx.fillStyle = '#ffffff'; 
+                    } else { 
+                        ctx.shadowBlur = 0; 
+                        ctx.fillStyle = `rgba(148, 163, 184, ${this.z * 0.5})`; 
+                    }
+                    ctx.fill();
+                }
+            }
+
+            function initParticles() {
+                particles = [];
+                // 因为没有了连线，我们大幅增加粒子的数量，让全屏布满星空
+                const numStars = Math.min(Math.floor((canvas.width * canvas.height) / 3000), 500);
+                for (let i = 0; i < numStars; i++) particles.push(new Star());
+            }
+
+            function animate() {
+                // 带有一点拖影效果的清除画布
+                ctx.fillStyle = 'rgba(5, 9, 20, 0.3)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                particles.forEach(p => { 
+                    p.update(); 
+                    p.draw(); 
+                });
+                
+                requestAnimationFrame(animate);
+            }
+
+            window.addEventListener('resize', resize);
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                resize(); 
+                animate();
+            }
+        })();
+    </script>
+</body>
+</html>
